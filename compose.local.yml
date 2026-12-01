@@ -1,0 +1,35 @@
+# Crammer foundation only. Not a production deployment file.
+name: crammer-local
+services:
+  postgres:
+    image: postgres:16.13-alpine
+    environment:
+      POSTGRES_USER: crammer
+      POSTGRES_DB: crammer_dev
+      POSTGRES_PASSWORD: ${CRAMMER_DB_PASSWORD:?Run Prepare first}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "crammer", "-d", "crammer_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  redis:
+    image: redis:7.4.8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${CRAMMER_REDIS_PASSWORD:?Run Prepare first}", "--maxmemory-policy", "noeviction"]
+    environment:
+      REDISCLI_AUTH: ${CRAMMER_REDIS_PASSWORD:?Run Prepare first}
+    ports:
+      - "127.0.0.1:56379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+volumes:
+  pgdata:
+  redisdata:
