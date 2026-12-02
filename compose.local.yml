@@ -1,18 +1,18 @@
 # Crammer foundation only. Not a production deployment file.
-name: crammer-local
+name: crammer-test
 services:
   postgres:
     image: postgres:16.13-alpine
     environment:
       POSTGRES_USER: crammer
-      POSTGRES_DB: crammer_dev
+      POSTGRES_DB: crammer_test
       POSTGRES_PASSWORD: ${CRAMMER_DB_PASSWORD:?Run Prepare first}
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:55433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "crammer", "-d", "crammer_dev"]
+      test: ["CMD", "pg_isready", "-U", "crammer", "-d", "crammer_test"]
       interval: 5s
       timeout: 5s
       retries: 24
@@ -22,7 +22,7 @@ services:
     environment:
       REDISCLI_AUTH: ${CRAMMER_REDIS_PASSWORD:?Run Prepare first}
     ports:
-      - "127.0.0.1:56379:6379"
+      - "127.0.0.1:56380:6379"
     volumes:
       - redisdata:/data
     healthcheck:

@@ -46,7 +46,7 @@ function Assert-LocalDocker {
 }
 function Invoke-Compose([string[]]$More) {
     Assert-LocalDocker
-    Run-Checked 'docker' (@('compose','--project-name','crammer-local','--env-file',$secretFile,'-f','compose.local.yml') + $More)
+    Run-Checked 'docker' (@('compose','--project-name','crammer-test','--env-file',$secretFile,'-f','compose.local.yml') + $More)
 }
 function Assert-PortFree([int]$Port) {
     if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { throw "Port $Port is already listening. Do not stop another project automatically." }
@@ -64,7 +64,7 @@ if ($Action -eq 'Prepare') {
     if (!(Test-Path -LiteralPath $secretFile)) {
         if ((Test-Path -LiteralPath $backendFile) -or (Test-Path -LiteralPath $storeFile)) { throw 'Existing app environment files found. Back them up and review before initializing Crammer.' }
         # Never regenerate secrets over an existing Compose volume.
-        $volumes = & docker volume ls --filter 'label=com.docker.compose.project=crammer-local' --format '{{.Name}}'
+        $volumes = & docker volume ls --filter 'label=com.docker.compose.project=crammer-test' --format '{{.Name}}'
         if ($LASTEXITCODE -ne 0 -or $volumes) { throw 'Existing Crammer Docker volumes detected without local secrets. Recover the original local settings first.' }
         @("CRAMMER_DB_PASSWORD=$(New-Secret)","CRAMMER_REDIS_PASSWORD=$(New-Secret)","CRAMMER_JWT_SECRET=$(New-Secret)","CRAMMER_COOKIE_SECRET=$(New-Secret)") | Set-Content -LiteralPath $secretFile -Encoding ASCII
     }
@@ -75,18 +75,18 @@ foreach ($key in @('CRAMMER_DB_PASSWORD','CRAMMER_REDIS_PASSWORD','CRAMMER_JWT_S
 }
 # Override inherited variables only in this script process, never globally.
 foreach ($key in @('CRAMMER_DB_PASSWORD','CRAMMER_REDIS_PASSWORD')) { [Environment]::SetEnvironmentVariable($key,$secrets[$key],'Process') }
-$db = "postgresql://crammer:$($secrets.CRAMMER_DB_PASSWORD)@127.0.0.1:55432/crammer_dev"
-$redis = "redis://:$($secrets.CRAMMER_REDIS_PASSWORD)@127.0.0.1:56379"
+$db = "postgresql://crammer:$($secrets.CRAMMER_DB_PASSWORD)@127.0.0.1:55433/crammer_test"
+$redis = "redis://:$($secrets.CRAMMER_REDIS_PASSWORD)@127.0.0.1:56380"
 $backend = @{
-    CRAMMER_LOCAL='1'; NODE_ENV='development'; DATABASE_URL=$db; DB_NAME='crammer_dev'; REDIS_URL=$redis
+    CRAMMER_LOCAL='1'; NODE_ENV='development'; DATABASE_URL=$db; DB_NAME='crammer_test'; REDIS_URL=$redis
     JWT_SECRET=$secrets.CRAMMER_JWT_SECRET; COOKIE_SECRET=$secrets.CRAMMER_COOKIE_SECRET
-    STORE_CORS='http://127.0.0.1:18000,http://localhost:18000'; ADMIN_CORS='http://127.0.0.1:19000,http://localhost:19000'
-    AUTH_CORS='http://127.0.0.1:18000,http://localhost:18000,http://127.0.0.1:19000,http://localhost:19000'
-    MEDUSA_WORKER_MODE='shared'; HOST='127.0.0.1'; PORT='19000'
+    STORE_CORS='http://127.0.0.1:18001,http://localhost:18001'; ADMIN_CORS='http://127.0.0.1:19001,http://localhost:19001'
+    AUTH_CORS='http://127.0.0.1:18001,http://localhost:18001,http://127.0.0.1:19001,http://localhost:19001'
+    MEDUSA_WORKER_MODE='shared'; HOST='127.0.0.1'; PORT='19001'
 }
 $store = @{
-    CRAMMER_LOCAL='1'; NODE_ENV='development'; NEXT_PUBLIC_MEDUSA_BACKEND_URL='http://127.0.0.1:19000'
-    NEXT_PUBLIC_BASE_URL='http://127.0.0.1:18000'; NEXT_PUBLIC_DEFAULT_REGION='dk'
+    CRAMMER_LOCAL='1'; NODE_ENV='development'; NEXT_PUBLIC_MEDUSA_BACKEND_URL='http://127.0.0.1:19001'
+    NEXT_PUBLIC_BASE_URL='http://127.0.0.1:18001'; NEXT_PUBLIC_DEFAULT_REGION='us'
     NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=''; NEXT_PUBLIC_STRIPE_KEY=''; NEXT_PUBLIC_MEDUSA_PAYMENTS_PUBLISHABLE_KEY=''
     NEXT_PUBLIC_ADYEN_CLIENT_KEY=''; NEXT_PUBLIC_ADYEN_ENVIRONMENT='test'
 }
@@ -101,6 +101,7 @@ foreach ($key in $backend.Keys) {
 }
 foreach ($key in $store.Keys) {
     if ($key -eq 'NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY') { continue }
+    if ($key -eq 'NEXT_PUBLIC_STRIPE_KEY' -and $actualStore[$key] -cmatch '^pk_test_[A-Za-z0-9]+$') { continue }
     if (!$actualStore.ContainsKey($key) -or $actualStore[$key] -cne $store[$key]) { throw "Storefront setting $key differs from the isolated foundation. Review; no changes made." }
 }
 # Refuse unexpected entries instead of loading third-party secrets into this foundation.
@@ -128,26 +129,26 @@ switch ($Action) {
         try { $password=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr); if ($password -cnotmatch '^[A-Za-z0-9._-]{12,128}$') { throw 'Use 12-128 letters, digits, periods, underscores or hyphens for safe CLI handling.' }; Run-Checked $pnpm @('--filter','@dtc/backend','exec','medusa','user','-e',$email,'-p',$password) }
         finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr); $password=$null }
     }
-    'Backend' { Assert-PortFree 19000; $pnpm=Get-Pnpm; Apply-Settings $backend; Run-Checked $pnpm @('--filter','@dtc/backend','exec','medusa','develop','--host','127.0.0.1','--port','19000') }
+    'Backend' { Assert-PortFree 19001; $pnpm=Get-Pnpm; Apply-Settings $backend; Run-Checked $pnpm @('--filter','@dtc/backend','exec','medusa','develop','--host','127.0.0.1','--port','19001') }
     'ConfigureStorefront' {
         $key=(Read-Host 'Paste the publishable API key from the LOCAL Crammer Admin').Trim()
         if ($key -notmatch '^pk_[A-Za-z0-9_-]+$') { throw 'Expected a publishable pk_ key, not a secret key.' }
-        $regions=Invoke-RestMethod -Uri 'http://127.0.0.1:19000/store/regions' -Headers @{'x-publishable-api-key'=$key} -TimeoutSec 15
+        $regions=Invoke-RestMethod -Uri 'http://127.0.0.1:19001/store/regions' -Headers @{'x-publishable-api-key'=$key} -TimeoutSec 15
         if (!$regions.regions) { throw 'Local backend returned no regions. Check migrations and the linked sales channel.' }
         $store.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$key
         $store.Keys | Sort-Object | ForEach-Object { "$_=$($store[$_])" } | Set-Content -LiteralPath $storeFile -Encoding ASCII
         Write-Host 'Local publishable key accepted.' -ForegroundColor Green
     }
     'Storefront' {
-        Assert-PortFree 18000; $pnpm=Get-Pnpm
+        Assert-PortFree 18001; $pnpm=Get-Pnpm
         if ($store.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY -notmatch '^pk_[A-Za-z0-9_-]+$') { throw 'Run ConfigureStorefront first.' }
-        $regions=Invoke-RestMethod -Uri 'http://127.0.0.1:19000/store/regions' -Headers @{'x-publishable-api-key'=$store.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY} -TimeoutSec 15
+        $regions=Invoke-RestMethod -Uri 'http://127.0.0.1:19001/store/regions' -Headers @{'x-publishable-api-key'=$store.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY} -TimeoutSec 15
         if (!$regions.regions) { throw 'No regions returned by the local backend.' }
-        Apply-Settings $store; Run-Checked $pnpm @('--filter','@dtc/storefront','exec','next','dev','--hostname','127.0.0.1','--port','18000')
+        Apply-Settings $store; Run-Checked $pnpm @('--filter','@dtc/storefront','exec','next','dev','--hostname','127.0.0.1','--port','18001')
     }
     'Status' {
         Invoke-Compose @('ps')
-        foreach ($url in @('http://127.0.0.1:19000/health','http://127.0.0.1:18000/')) {
+        foreach ($url in @('http://127.0.0.1:19001/health','http://127.0.0.1:18001/')) {
             try { $r=Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 15; Write-Host "HTTP $($r.StatusCode) $url" -ForegroundColor Green }
             catch { Write-Host "Not ready: $url" -ForegroundColor Yellow }
         }

@@ -101,6 +101,7 @@ const Register = ({ setCurrentView }: Props) => {
           Join
         </SubmitButton>
       </form>
+      <a href="/us/account/google/start" className="w-full mt-4 border rounded-md p-3 text-center" data-testid="google-login-button">Continue with Google</a>
       <span className="text-center text-ui-fg-base text-small-regular mt-6">
         Already a member?{" "}
         <button
