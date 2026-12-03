@@ -80,8 +80,69 @@ function crammerGoogleOptions() {
   const file = path.resolve(process.cwd(), '../../.git/crammer-pro/google-oauth/credentials.json')
   return JSON.parse(fs.readFileSync(file, 'utf8'))
 }
-module.exports = defineConfig((/* TCD_MEDIA_UPLOAD_V3 */ (config: NonNullable<Parameters<typeof defineConfig>[0]>) => ({ ...config, admin: { ...config.admin, maxUploadFileSize: 10 * 1024 * 1024 } }))({
+const productionMode = process.env.CRAMMER_PRODUCTION === '1'
+const localMode = process.env.CRAMMER_LOCAL === '1'
+
+if (productionMode && localMode) {
+  throw new Error('Local and production modes cannot both be enabled.')
+}
+
+function requiredEnv(name: string): string {
+  const value = process.env[name]
+  if (!value || !value.trim()) {
+    throw new Error(`Missing required environment variable: ${name}`)
+  }
+  return value
+}
+
+if (productionMode) {
+  requiredEnv('DATABASE_URL')
+  requiredEnv('REDIS_URL')
+  requiredEnv('JWT_SECRET')
+  requiredEnv('COOKIE_SECRET')
+  if (process.env.ENABLE_SHIPPO_TEST === '1') requiredEnv('SHIPPO_API_TOKEN')
+}
+
+function productionStripeOptions() {
+  return {
+    apiKey: requiredEnv('STRIPE_API_KEY'),
+    webhookSecret: requiredEnv('STRIPE_WEBHOOK_SECRET'),
+  }
+}
+
+function productionGoogleOptions() {
+  return {
+    clientId: requiredEnv('GOOGLE_CLIENT_ID'),
+    clientSecret: requiredEnv('GOOGLE_CLIENT_SECRET'),
+    callbackUrl: requiredEnv('GOOGLE_CALLBACK_URL'),
+  }
+}
+
+function productionStorageOptions() {
+  return {
+    file_url: requiredEnv('S3_FILE_URL'),
+    access_key_id: requiredEnv('S3_ACCESS_KEY_ID'),
+    secret_access_key: requiredEnv('S3_SECRET_ACCESS_KEY'),
+    region: requiredEnv('S3_REGION'),
+    bucket: requiredEnv('S3_BUCKET'),
+    endpoint: requiredEnv('S3_ENDPOINT'),
+    prefix: 'catalog/',
+    cache_control: 'public, max-age=3600',
+    additional_client_config: {
+      forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
+    },
+  }
+}
+
+module.exports = defineConfig({
   projectConfig: {
+    cookieOptions: {
+      secure: !localMode && process.env.CRAMMER_LOCAL_HTTP !== '1' && (productionMode || process.env.NODE_ENV === 'production'),
+      sameSite: 'lax',
+      httpOnly: true,
+    },
     databaseUrl: process.env.DATABASE_URL,
     redisUrl,
     workerMode,
@@ -93,22 +154,24 @@ module.exports = defineConfig((/* TCD_MEDIA_UPLOAD_V3 */ (config: NonNullable<Pa
       cookieSecret: process.env.COOKIE_SECRET,
     },
   },
-  admin: { disable: workerMode === 'worker' },
+  admin: { disable: workerMode === 'worker', maxUploadFileSize: 10 * 1024 * 1024 },
   ...(redisUrl ? {
     modules: [
-      ...(process.env.CRAMMER_LOCAL === '1' ? [{ resolve: '@medusajs/medusa/auth', options: { providers: [
+      { resolve: '@medusajs/medusa/auth', options: { providers: [
         { resolve: '@medusajs/medusa/auth-emailpass', id: 'emailpass' },
-        { resolve: '@medusajs/medusa/auth-google', id: 'google', options: crammerGoogleOptions() },
-      ] } }] : []),
-      ...(process.env.CRAMMER_LOCAL === '1' ? [{ resolve: '@medusajs/medusa/fulfillment', options: { providers: [
+        ...((localMode || (productionMode && process.env.ENABLE_GOOGLE === '1')) ? [
+          { resolve: '@medusajs/medusa/auth-google', id: 'google', options: productionMode ? productionGoogleOptions() : crammerGoogleOptions() },
+        ] : []),
+      ] } },
+      ...((localMode || (productionMode && process.env.ENABLE_SHIPPO_TEST === '1')) ? [{ resolve: '@medusajs/medusa/fulfillment', options: { providers: [
         { resolve: '@medusajs/medusa/fulfillment-manual', id: 'manual' },
         { resolve: './src/modules/crammer-shippo', id: 'test', options: {} },
       ] } }] : []),
-      ...(process.env.CRAMMER_LOCAL === '1' ? [{ resolve: '@medusajs/medusa/payment', options: { providers: [
-        { resolve: '@medusajs/medusa/payment-stripe', id: 'stripe', options: getCrammerStripeOptions() },
+      ...((localMode || (productionMode && process.env.ENABLE_STRIPE === '1')) ? [{ resolve: '@medusajs/medusa/payment', options: { providers: [
+        { resolve: '@medusajs/medusa/payment-stripe', id: 'stripe', options: productionMode ? productionStripeOptions() : getCrammerStripeOptions() },
       ] } }] : []),
-      ...(process.env.CRAMMER_LOCAL === '1' ? [{ resolve: '@medusajs/medusa/file', options: { providers: [
-        { resolve: '@medusajs/medusa/file-s3', id: 's3', options: localStorageOptions! },
+      ...((localMode || (productionMode && process.env.ENABLE_S3 === '1')) ? [{ resolve: '@medusajs/medusa/file', options: { providers: [
+        { resolve: '@medusajs/medusa/file-s3', id: 's3', options: productionMode ? productionStorageOptions() : localStorageOptions! },
       ] } }] : []),
       { resolve: '@medusajs/medusa/event-bus-redis', options: { redisUrl } },
       { resolve: '@medusajs/medusa/workflow-engine-redis', options: { redis: { redisUrl } } },
@@ -120,4 +183,4 @@ module.exports = defineConfig((/* TCD_MEDIA_UPLOAD_V3 */ (config: NonNullable<Pa
       ] } },
     ],
   } : {}),
-}))
+})

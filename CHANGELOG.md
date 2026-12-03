@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.2 candidate — FuzzyGloves-to-Crammer portability
+- Stage production-proven product gallery lightbox from the FuzzyGloves development branch.
+- Stage cart cookie awaiting / checkout race repair.
+- Stage production multi-app Dockerfile and Docker build exclusions.
+- Stage reusable S3 media proxy as an optional standalone service.
+- Remove hard-coded local hostnames from Google customer login routes using environment configuration.
+- Deployment support, Docker integration, media configuration, provider wiring and full tests are still pending.
+- This candidate must not be advertised as a verified production release.
 ## 0.1.0 — Foundation Alpha
 - Start from the user-supplied official Medusa DTC Starter snapshot.
 - Preserve resolved dependency versions, workspace identifiers and MIT license; add a direct backend reference to the existing locked Redis caching provider.

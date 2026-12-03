@@ -1,3 +1,17 @@
+# Crammer upgrade staging — beta.2 candidate
+
+Changes copied from FuzzyGloves are proposed improvements, not independently verified Crammer features.
+
+- [x] Create isolated Git worktree; leave existing Crammer `main` unchanged.
+- [x] Stage product gallery lightbox, cart repair, Dockerfile, S3 media proxy, and portable OAuth routes.
+- [ ] Audit diff for branding, credentials, local-only assumptions, dependencies and security.
+- [ ] Build backend and storefront with clean environment settings.
+- [ ] Validate separate local runtime: product, cart, login and checkout regression.
+- [ ] Verify S3 proxy and deployment configuration.
+- [ ] Review and push a PR; only tag after tests pass.
+- [ ] Dedicated worker, Meilisearch, and live payments remain outside this candidate.
+
+---
 # Crammer progress — 0.1.0 Foundation Alpha
 
 Blueprint: https://github.com/tcdoverlord/TCD-Medusa-Pro-Blueprint

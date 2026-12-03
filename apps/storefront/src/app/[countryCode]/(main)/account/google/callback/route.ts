@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { timingSafeEqual } from "node:crypto"
 import { revalidateTag } from "next/cache"
 export const dynamic = "force-dynamic"
-const backend = "http://127.0.0.1:19001"
-const account = "http://127.0.0.1:18001/us/account"
+const backend = (process.env.NEXT_PUBLIC_MEDUSA_BACKEND_URL || "http://127.0.0.1:19001").replace(/\/+$/, "")
+const account = (process.env.NEXT_PUBLIC_BASE_URL || "http://127.0.0.1:18001").replace(/\/+$/, "") + "/us/account"
 function claims(token: string) {
   // Only decode tokens received directly from the trusted local Medusa API.
   const parts = token.split(".")
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     const cacheId = request.cookies.get("_medusa_cache_id")?.value
     if (cacheId) revalidateTag(`customers-${cacheId}`,{expire:0})
     response = NextResponse.redirect(account,303)
-    response.cookies.set("_medusa_jwt",token,{httpOnly:true,sameSite:"lax",path:"/",maxAge:604800,secure:false})
+    response.cookies.set("_medusa_jwt",token,{httpOnly:true,sameSite:"lax",path:"/",maxAge:604800,secure:process.env.NODE_ENV === "production"})
     response.cookies.set("_medusa_pending_customer","",{path:"/",maxAge:0,httpOnly:true})
   } catch {
     response = new NextResponse("Google sign-in could not finish. If you already have an account, use your original sign-in method. Return to /us/account to retry.",{status:400})
