@@ -1,51 +1,115 @@
-<p align="center"><img src="branding/crammer.svg" width="110" alt="Crammer logo"></p>
-<h1 align="center">Crammer — Professional Headless Commerce</h1>
-<p align="center">Talented Creative Design · Powered by Medusa · v0.1.0 Foundation Alpha — Windows checkpoint</p>
+# Crammer — Professional Commerce Foundation
 
-Crammer is a reusable commerce distribution built from the official Medusa DTC Starter, not a replacement for the Medusa engine. The first alpha focuses on a reproducible isolated local foundation and storefront identity. It retains the original storefront checkout, catalog, accounts, native search, APIs, workflows and admin functionality.
+**Build the foundation once. Launch independent commerce brands.**
 
-**Development prerelease, not production-ready.** On November 30, 2026, the developer verified dependency installation, healthy Docker PostgreSQL/Redis, database migrations and seeding, local administrator creation, and backend `/health` returning `200 OK` on Windows. Admin sign-in, publishable key and storefront completion, production builds, clean-clone reproduction and the remaining architecture services are not yet evidenced. See [STATUS.md](STATUS.md).
+Developed by [Talented Creative Design](https://talentedcreativedesign.com/).
 
-- [Start here: Windows step-by-step local setup](docs/LOCAL-WINDOWS.md)
-- [All 14 components and technical roadmap](docs/ARCHITECTURE.md)
-- [Development and verification tracker](STATUS.md)
-- [Original upstream README](UPSTREAM-README.md)
-- [AI development instructions](AGENTS.md)
-- [Master TCD Medusa Pro Blueprint](https://github.com/tcdoverlord/TCD-Medusa-Pro-Blueprint)
+[![Explore Crammer](https://img.shields.io/badge/Explore-Interactive%20Website-059669?style=for-the-badge)](https://tcdoverlord.github.io/Crammer/)
+[![Beta 2](https://img.shields.io/badge/Release-v1.0.0--beta.2-blue?style=for-the-badge)](https://github.com/tcdoverlord/Crammer/releases/tag/v1.0.0-beta.2)
 
-## Version baseline
+## Explore the interactive website
 
-Medusa 2.23.1 · Next.js 16.3.8 · Node >=22.23.4 · pnpm 10.11.1 · PostgreSQL 16.13-alpine · Redis 7.4.8-alpine (development image tags). All original resolved versions preserved; the lockfile adds a direct backend reference to the existing @medusajs/caching-redis 2.23.1 snapshot. Package IDs `@dtc/backend` and `@dtc/storefront` retained to avoid breaking dependency and workspace references.
+**[https://tcdoverlord.github.io/Crammer/](https://tcdoverlord.github.io/Crammer/)**
 
-## Fresh local setup (Windows PowerShell)
+Explore the architecture, configure a sample business identity, select regional settings and infrastructure ports, and preview or export a configuration plan. The browser-based demonstration does not provision infrastructure or deploy a store.
 
-Install Node.js >=22.23.4 (Node 24 recommended), Git, and Docker Desktop with Linux containers. Start Docker Desktop. From a fresh checkout:
+## What is Crammer?
+
+Crammer is a reusable headless commerce foundation designed for independent businesses, developers and agencies that want to avoid rebuilding the same commerce infrastructure for every storefront.
+
+It brings together a Medusa commerce backend, Next.js storefront, administrative tools, containerized infrastructure and experimental Windows automation in a single project.
+
+## Beta 2 — December 3, 2026
+
+| Capability | Description |
+| --- | --- |
+| Commerce backend | Medusa v2 product, customer, inventory and order management |
+| Storefront | Next.js regional storefront and product galleries |
+| Independent infrastructure | Configurable PostgreSQL and Redis instances |
+| Store builder | Experimental PowerShell planning and creation tools |
+| Admin setup | Interactive administrator configuration and email/password authentication |
+| Inventory import | CSV-based stock updates by SKU and location |
+| Media | S3-compatible media proxy and 10 MB admin upload configuration |
+| Product presentation | Expanded image gallery and lightbox |
+| Integrations | Optional Google authentication, Stripe, object storage and test shipping configuration |
+| Deployment | Docker build foundation and configurable environment settings |
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Customer --> Storefront[Next.js storefront]
+    Storefront --> Backend[Medusa commerce backend]
+    Admin[Commerce administrator] --> Backend
+    Backend --> DB[(PostgreSQL)]
+    Backend --> Redis[(Redis)]
+    Backend --> Storage[Optional object storage]
+    Storefront --> Media[Media proxy]
+    Media --> Storage
+    Backend -. optional .-> Integrations[Payment / authentication / shipping]
+```
+
+## Commercial implementation
+
+[FuzzyGloves.com](https://fuzzygloves.com/) is a commercial storefront developed using the Crammer foundation. It demonstrates the project's direction: a shared technical foundation with independent branding, catalog, inventory and deployment configuration.
+
+## Getting started
+
+Development prerequisites: Git, Node.js, pnpm, Docker and Windows PowerShell for the included builder scripts. The Beta 2 development environment used Node.js 24 and pnpm 10.11.1.
 
 ```powershell
 git clone https://github.com/tcdoverlord/Crammer.git
 cd Crammer
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Setup-Local.ps1
+git checkout v1.0.0-beta.2
 ```
 
-Review the scripts before running. The setup launcher installs the pinned pnpm version if absent, prepares unique local secrets, starts infrastructure, installs all locked dependencies, migrates and prompts for an admin account. It is for fresh checkouts only; if interrupted after initialization, resume with the individual actions in the [Windows guide](docs/LOCAL-WINDOWS.md). On the same PC, existing Crammer volumes and fixed ports must be handled explicitly; do not delete volumes to start a second clone. No production credentials are needed.
+Read the [Windows setup documentation](docs/LOCAL-WINDOWS.md) before starting services. Review the experimental scripts and their path defaults before executing them on a new machine.
 
-Start the backend in terminal 1:
+| Builder script | Purpose |
+| --- | --- |
+| `scripts/builder/New-CrammerStore.ps1` | Business configuration and store creation planning |
+| `scripts/builder/New-CrammerInfrastructure.ps1` | Independent local infrastructure configuration |
+| `scripts/builder/Setup-CrammerSecure-v0.2.ps1` | Experimental administrator setup |
+| `scripts/builder/Start-CrammerServer-v0.2.ps1` | Configurable backend and storefront launch workflow |
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Local.ps1 -Action Backend
+Keep environment files, credentials, database backups and integration secrets outside version control. Use isolated development infrastructure and sandbox integrations while evaluating the release.
+
+## Repository layout
+
+```text
+Crammer/
+├── apps/backend/       # Medusa commerce backend and admin
+├── apps/storefront/    # Next.js storefront
+├── services/media-proxy/
+├── scripts/builder/    # Experimental Windows automation
+├── docs/               # Documentation and interactive website
+├── Dockerfile
+├── compose.local.yml
+├── CHANGELOG.md
+└── STATUS.md
 ```
 
-Check http://127.0.0.1:19000/health and sign in at http://127.0.0.1:19000/app. In Settings → Publishable API Keys, create or select a local key linked to the default sales channel. Then in terminal 2, from the same checkout:
+## Release status
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Local.ps1 -Action ConfigureStorefront
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Local.ps1 -Action Storefront
-```
+**Beta 2 is a developer prerelease, not a production-certified turnkey installer.**
 
-Visit http://127.0.0.1:18000. Storefront and backend build commands are defined in the workspace manifests (`pnpm --filter @dtc/backend build`, `pnpm --filter @dtc/storefront build`). Production builds are a separate, still-unverified checkpoint; do not treat a successful dev server as a production build. See the Windows guide for prerequisites, restart and diagnostics.
+Development validation included backend/admin and storefront builds, isolated PostgreSQL and Redis startup, database migrations, sample catalog seeding and local admin login. The media proxy health endpoint was also exercised. Some builds preceded the final authentication adjustment.
 
-The repository contains the source, workspace manifests, lockfile and setup scripts, not `node_modules`, database volumes, private environment files or generated build caches. A new install downloads dependencies and Docker images; internet access is required. Retain the pinned lockfile and never commit local credentials.
+Remaining work includes full storefront runtime validation on the new infrastructure, builder portability, inventory import runtime testing, real object-storage validation, end-to-end payment and optional integration testing, and deployment-specific security hardening. The preliminary credential review is not a comprehensive security audit.
 
-## Attribution and license
+See [STATUS.md](STATUS.md) and [CHANGELOG.md](CHANGELOG.md) for additional project details.
 
-Derived from [Medusa DTC Starter](https://github.com/medusajs/dtc-starter), archive revision recorded in [architecture](docs/ARCHITECTURE.md). The original [MIT license](LICENSE) and attribution are preserved. Medusa and Next.js remain credited. Crammer branding and local orchestration are Talented Creative Design customizations.
+## Project links
+
+- [Interactive Crammer website](https://tcdoverlord.github.io/Crammer/)
+- [GitHub repository](https://github.com/tcdoverlord/Crammer)
+- [Download Beta 2](https://github.com/tcdoverlord/Crammer/releases/tag/v1.0.0-beta.2)
+- [Report an issue](https://github.com/tcdoverlord/Crammer/issues)
+- [Talented Creative Design](https://talentedcreativedesign.com/)
+- [FuzzyGloves.com](https://fuzzygloves.com/)
+
+---
+
+**Crammer | Talented Creative Design**
+
+A reusable foundation for independent commerce.
